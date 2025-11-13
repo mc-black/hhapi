@@ -1,4 +1,4 @@
-# Vacancy vacancies
+# Vacancy statistics
 
 ## Load vacancies from hh.ru to json file with API
 
