@@ -1,9 +1,10 @@
 import json
 import time
 from dataclasses import asdict, dataclass
+from os import wait
 
 import requests
-from requests.exceptions import HTTPError  # ConnectTimeout, ReadTimeout
+from requests.exceptions import HTTPError, Timeout
 
 url = "https://api.hh.ru/vacancies"
 
@@ -43,26 +44,26 @@ def fetch_hh_vacancies(url: str, page: int = 0):
         "per_page": 100,
         "page": page,
     }
-    resp = requests.get(url, query_params)
+    try:
+        resp = requests.get(url, query_params, timeout=7.0)
+    except Timeout as e:
+        print("Истек таймаут на запрос")
+        raise e
     if resp.status_code != 200:
         print("Запрос упал с ошибкой", resp.text)
         raise HTTPError
     print(f"Успешно получены вакансии {page=}")
     result = resp.json()
+    time.sleep(0.2)
     return result
 
 
 def fetch_all_hh_vacancies(url: str):
-    page = 0
     vacancies_data = []
+    page = 0
+    vacancies = fetch_hh_vacancies(url, page)
+    pages = vacancies["pages"]
     while True:
-        if page == 20:
-            break
-        vacancies = fetch_hh_vacancies(url, page)
-        time.sleep(0.2)
-        if len(vacancies["items"]) == 0:
-            break
-
         for item in vacancies["items"]:
             vacancy_item = VacancyData(
                 name=item["name"],
@@ -72,12 +73,14 @@ def fetch_all_hh_vacancies(url: str):
             vacancies_data.append(vacancy_item)
         # vacancies_data.extend(vacancies["items"])
         page += 1
+        pages = vacancies["pages"]
+        if page >= pages:
+            break
+        vacancies = fetch_hh_vacancies(url, page)
 
-        vacancies_dict = [
-            asdict(vacancy_item) for vacancy_item in vacancies_data
-        ]
-        with open("vacancies.json", "w") as file:
-            file.write(json.dumps(vacancies_dict, ensure_ascii=False))
+    vacancies_dict = [asdict(vacancy_item) for vacancy_item in vacancies_data]
+    with open("vacancies.json", "w") as file:
+        file.write(json.dumps(vacancies_dict, ensure_ascii=False))
 
 
 def main():
