@@ -1,10 +1,18 @@
 import json
 import time
+from dataclasses import asdict, dataclass
 
 import requests
-from requests.exceptions import ConnectTimeout, HTTPError, ReadTimeout
+from requests.exceptions import HTTPError  # ConnectTimeout, ReadTimeout
 
 url = "https://api.hh.ru/vacancies"
+
+
+@dataclass
+class VacancyData:
+    name: str
+    salary: dict | None
+    url: str
 
 
 def retry_on_exception(retries: int):
@@ -55,11 +63,21 @@ def fetch_all_hh_vacancies(url: str):
         if len(vacancies["items"]) == 0:
             break
 
-        vacancies_data.extend(vacancies["items"])
+        for item in vacancies["items"]:
+            vacancy_item = VacancyData(
+                name=item["name"],
+                salary=item["salary"],
+                url=item["url"],
+            )
+            vacancies_data.append(vacancy_item)
+        # vacancies_data.extend(vacancies["items"])
         page += 1
 
+        vacancies_dict = [
+            asdict(vacancy_item) for vacancy_item in vacancies_data
+        ]
         with open("vacancies.json", "w") as file:
-            file.write(json.dumps(vacancies_data, ensure_ascii=False))
+            file.write(json.dumps(vacancies_dict, ensure_ascii=False))
 
 
 def main():
